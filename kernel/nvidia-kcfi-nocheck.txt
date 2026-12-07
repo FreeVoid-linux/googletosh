@@ -1,0 +1,5 @@
+# clang -fsanitize-ignorelist for NVIDIA's RM cores (kernel/build_nvidia.sh): no kCFI checks at their own indirect call
+# sites (NVIDIA calls through mismatched pointer types, e.g. portMemAllocNonPaged -> _portMemAllocatorAllocNonPagedWrapper),
+# while every function keeps its kCFI type-hash preamble, so kCFI-checked kernel and glue code can still call into them.
+[kcfi]
+src:*

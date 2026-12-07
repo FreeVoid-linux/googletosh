@@ -1,0 +1,13 @@
+{
+    "file_format_version": "1.1.2",
+    "layer": {
+        "name": "VK_LAYER_GBOS_nv_linear_rt",
+        "type": "GLOBAL",
+        "library_path": "/usr/local/lib/libgbos_nv_linear_rt.so",
+        "api_version": "1.4.309",
+        "implementation_version": "1",
+        "description": "gbOS86: render LINEAR (dumb buffer) attachments through tiled shadows on NVIDIA (tools/venus-android/nv_linear_rt_layer.c)",
+        "functions": { "vkNegotiateLoaderLayerInterfaceVersion": "vkNegotiateLoaderLayerInterfaceVersion" },
+        "disable_environment": { "GBOS_DISABLE_LINEAR_RT_LAYER": "1" }
+    }
+}
