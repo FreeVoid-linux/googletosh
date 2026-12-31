@@ -1,72 +1,77 @@
-# gbos-x86 (gbOS86)
+# googletosh: Googlebook OS on PCs with NVIDIA's proprietary driver
 
-<p align="center"><img src="docs/demo.gif" alt="gbOS86 running on a Dell Latitude 5300" height="420">&nbsp;&nbsp;<img src="docs/screenshot-dell-latitude-5300.jpg" alt="Googlebook OS on a Dell Latitude 5300" height="420"></p>
-<p align="center"><b>Googlebook OS on a Dell Latitude 5300.</b> Full 43 s demo: <a href="https://gbos86.com/static/demo.mp4">gbos86.com/static/demo.mp4</a></p>
+Googlebook OS (the `lapis` Android desktop build) rendering on an **NVIDIA RTX GPU with NVIDIA's own driver**.
+As far as I know, no other project does this. **Experimental.**
 
-Google's **Googlebook OS** (the `lapis` Android desktop build) running on an ordinary laptop: a
-**Dell Latitude 5300** (Intel i5-8365U "Whiskey Lake", UHD 620, 16 GB). It boots from a USB stick or
-from the internal NVMe/eMMC, reaches the desktop, and runs Play Store apps.
+Built on [gbOS86](https://github.com/linuxkid473/gbos-x86) by linuxkid473, which brings Googlebook OS to x86 laptops.
+The NVIDIA support is what this repo adds.
 
-**Website and community:** https://gbos86.com (guides, hardware list, forum) | Discord: https://discord.gg/h9AD9fSnDT
+**Tested on:** ASUS TUF Gaming F15 FX507ZC4 (i5-12500H, RTX 3050 Laptop 4 GB, 144 Hz), driver 620.73.04.
 
-> `usb/patched/` and `usb/libkm_compat.so` are modified copies of Google's proprietary libraries, included
-> because the build needs them; Google's terms apply to them. The OS images themselves are not in the repo (they are
-> GBs and Google's); you rebuild them from Google's official recovery download. gbOS86 is an independent project, not
-> affiliated with or endorsed by Google.
+**Works:** desktop, apps, Wi-Fi, Play Store, video, Chrome, install to NVMe.
 
-## NVIDIA RTX support (googletosh)
+**Limits:** performance is latency-bound (each frame waits for the GPU; a fix is planned in `HANDOFF.md`). On a 144 Hz
+panel Android holds 60 fps games to 48 fps; `DISPLAY_HZ=60` in `gbos.cfg` switches the panel to 60 Hz.
 
-Googlebook OS rendering on an **NVIDIA RTX GPU with NVIDIA's own proprietary driver**. Tested on an ASUS TUF Gaming F15
-FX507ZC4 (i5-12500H, RTX 3050 Laptop GPU 4 GB, 144 Hz panel) with driver 620.73.04. **Experimental.**
+> `usb/patched/` and `usb/libkm_compat.so` are modified copies of Google's proprietary libraries, included because
+> the build needs them; Google's terms apply to them. This is an independent project, not affiliated with or endorsed
+> by Google.
 
-**How it works:** NVIDIA's userspace driver only exists for glibc Linux, so it runs in a small Debian "island" (a chroot
-on the same kernel). There, `virgl_test_server --venus` serves Vulkan to Android over a UNIX socket, Android uses Mesa's
-Venus driver (`vulkan.venus.so`), and GLES goes through ANGLE. The full write-up, with every bug and its fix, is in
+## How it works
+
+NVIDIA's userspace driver only exists for glibc Linux, so it runs in a small Debian "island" (a chroot on the same
+kernel). There, `virgl_test_server --venus` serves Vulkan to Android over a UNIX socket. Android uses Mesa's Venus
+driver (`vulkan.venus.so`), and GLES goes through ANGLE. Every bug and its fix is in
 [docs/nvidia-report-2026-12-04.md](docs/nvidia-report-2026-12-04.md).
 
-**Works:** desktop, apps, Wi-Fi, Play Store, video, Chrome, install to NVMe. **Limits:** performance is latency-bound
-(each frame waits for the GPU; a fix is planned in HANDOFF.md). On a 144 Hz panel Android holds 60 fps games to 48 fps;
-`DISPLAY_HZ=60` in `gbos.cfg` switches the panel to its 60 Hz mode.
+## Build it
 
-**Not in this repo** (NVIDIA's code, or too large): the NVIDIA driver `.run`, `usb/nvidia/island.img` and the built
-`usb/nvidia/*.ko`. To build them:
+You need Linux or macOS with **docker** running, **git**, **python3**, curl, at least **35 GB** of free disk and time
+for several large downloads. NVIDIA's driver and Google's OS image are not in this repo.
 
-1. Download `NVIDIA-Linux-x86_64-620.73.04.run` from nvidia.com and extract it with `--extract-only`.
-2. `sh kernel/build_nvidia.sh <extracted driver>`: kernel modules into `usb/nvidia/` and GSP firmware into `usb/firmware/nvidia/`.
-3. `sh tools/venus-android/build.sh`: `vulkan.venus.so` (a prebuilt copy is in `usb/patched/`).
-4. `sh tools/venus-android/build_island_parts.sh <virglrenderer 1.3.0 source>`, then
-   `sh nvidia/island/build_island.sh <extracted driver> usb/nvidia/island.img build/venus-island`.
-
-`gbos.cfg` options for NVIDIA: `NVIDIA=auto`, `NVIDIA_CLOCKS=max`, `VENUS_DEBUG`, `PERF_DIAG`, `DISPLAY_HZ`, `FRAME_RATE_OVERRIDE`.
-
-## Try it: build and flash in 3 steps
-
-You need macOS or Linux with **docker** (running), **python3**, curl and about **35 GB** of free disk. Nothing from Google is
-stored in this repository: the script downloads Google's public recovery image itself.
+**1. Clone this repo**
 
 ```sh
-git clone https://github.com/linuxkid473/gbos-x86 && cd gbos-x86
+git clone https://github.com/FreeVoid-linux/googletosh && cd googletosh
+```
+
+**2. Build the kernel** (the NVIDIA modules have to match it)
+
+```sh
+docker build --platform linux/amd64 -t gbos-kbuild kernel/docker
+sh kernel/fetch_kernel_sources.sh
+sh kernel/build_kernel.sh
+```
+
+**3. Build the NVIDIA parts**
+
+Download `NVIDIA-Linux-x86_64-620.73.04.run` from nvidia.com and get the virglrenderer 1.3.0 source, then:
+
+```sh
+sh NVIDIA-Linux-x86_64-620.73.04.run --extract-only
+sh kernel/build_nvidia.sh NVIDIA-Linux-x86_64-620.73.04
+sh tools/venus-android/build.sh
+sh tools/venus-android/build_island_parts.sh /path/to/virglrenderer-1.3.0
+sh nvidia/island/build_island.sh NVIDIA-Linux-x86_64-620.73.04 usb/nvidia/island.img build/venus-island
+```
+
+**4. Build the image**
+
+```sh
 ./build.sh
 ```
 
-When you run `./build.sh`, it prompts you to select the image type:
-1. **Host-tailored auto image**: Auto-probes the host hardware (CPU, AVX2, GPU, display resolution and optimal UI density) and tailors `gbos.cfg` automatically.
-2. **Standard image (`dist/gbOS86-YYYYMMDD.img`)**: Live USB installer. Boots into the gbOS86 boot menu (`MODE=ask`), allowing you to run live in RAM or install/update on the internal SSD.
-3. **Loopback persistent image (`dist/gbOS86-looper-YYYYMMDD.img`)**: Portable standalone OS. Boots directly into Android (`MODE=boot`) with persistent ext4 `/metadata` and `/data`. All installed apps, accounts, and settings persist directly on the USB stick.
+**5. Flash it** with balenaEtcher or Rufus, or with `dd` (replace `/dev/sdX` with your USB stick; this erases it):
 
-You can also pass CLI arguments directly:
 ```sh
-./build.sh --auto                      # Auto-detect host hardware and build a tailored image
-./build.sh --standard                  # Standard installer image
-./build.sh --looper --data-size 64     # 64 GB sparse userdata (only ~6.5 GB on host disk)
+sudo dd if="$(ls -t dist/*.img | head -1)" of=/dev/sdX bs=4M status=progress
 ```
 
-Then flash the generated `.img` file from `dist/`:
-```sh
-# Flash with balenaEtcher, Rufus, or dd:
-sudo dd if=dist/gbOS86-*.img of=/dev/rdiskN bs=4m status=progress
-```
-Boot the laptop from the stick (**F12** at the logo, Secure Boot off).
+Boot the laptop from the stick (F12 at the logo, Secure Boot off).
+
+`gbos.cfg` options for NVIDIA: `NVIDIA=auto`, `NVIDIA_CLOCKS=max`, `VENUS_DEBUG`, `PERF_DIAG`, `DISPLAY_HZ`,
+`FRAME_RATE_OVERRIDE`.
+
 
 `./build.sh --dry-run` shows what it would download (Google's 7.7 GB image, ~1 MB busybox, 14 MB of kernel modules and 70 MB of firmware
 from this repo's [release](https://github.com/linuxkid473/gbos-x86/releases)). It streams only the six partitions it needs out of

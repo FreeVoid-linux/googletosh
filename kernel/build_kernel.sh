@@ -26,7 +26,7 @@ set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 JOBS=${2:-$(nproc)}
 VOL=${GBOS_KERNEL_VOLUME:-gbos-ksrc}
-C=${CLANG_DIR:-/build/inputs/clang-r584948c}
+C=${CLANG_DIR:-/build/inputs/clang-r584948b}
 
 # The base config: the one embedded in the shipped kernel, unless one is given.
 BASE=${1:-}
